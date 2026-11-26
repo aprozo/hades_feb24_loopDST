@@ -1,0 +1,9 @@
+# build outputs and binaries
+build/
+analysis
+# job and analysis outputs
+*.root
+!enLossCorrRPC_ep_em.root
+!ecal_pi0_peak_calibration/*.root
+*.dat
+*.log
