@@ -7,23 +7,14 @@
 #include <vector>
 #include "EcalSetupCells.h" //ecal cells layout
 #include "hdst.h"
-#include "/u/harabasz/myhydralibs-newmixer-generic/eventmixer/heventmixer.h"
+#include "heventmixer.h"
 //#include "/u/harabasz/myhydralibs-newmixer-generic/eventmixer/heventmixer_backup.h"
 //#include "eventclassifier.h"
 #include "./eventclassifier.h"
+#include "./ecal_pi0_peak_calibration/EcalPi0PeakCalibration.h"
 
 using namespace std; // cout - The most important debugging tool ;D
 
-void readParContainers();
-
-static Float_t Adc3_new[6][163];
-static Float_t Adc0_new[6][163];
-static Float_t Adc1_new[6][163];
-static Float_t Adc2_new[6][163];
-static Float_t Toff_new[6][163];
-static Float_t Twc0_new[6][163];
-static Float_t Twc1_new[6][163];
-static Float_t Twc2_new[6][163];
 /*
  TH1F *h_corr_en[6][163];
 
@@ -60,44 +51,6 @@ Float_t getEnCorr(int sec, int cell, float geantMom) {
 
 }
 
-void readParContainers(){
-
-    // TString oldFileName("./EmcCalPar_gen1_080725_fullCalibration.txt");
-    //   TString oldFileName("./EmcCalPar_feb24_gen0c_060-064_110924.txt");
-    TString oldFileName("./EmcCalPar_feb24_gen3_day60-64_pol_230726_fullCalibration.txt"); // for feb24
-    //    TString oldFileName("./EmcCalPar_apr25_gen3_pol_180826_fullCalibration.txt"); // for apr25
-    ifstream inFile1;
-    inFile1.open(oldFileName);
-    if (inFile1.fail()) { cout << "-E- main : File " << oldFileName << " does not exist!" << endl;
-	return ; }
-    Float_t too[978],e0o[978],e1o[978],e2o[978],e3o[978],tw0o[978],tw1o[978],tw2o[978];
-    Int_t sector,cc;
-    Float_t n1;
-    Char_t line1[1000];
-    TString strLine1;
-    do {
-	inFile1.getline(line1,1000); // [EmcCalPar]
-	strLine1 = line1;
-    }
-    while(!strLine1.Contains("[EmcCalPar]"));
-    for (Int_t sec=0;sec<6;sec++) {
-	for (Int_t mod=0;mod<163;mod++) {
-	    Int_t i=sec*163+mod;
-	    inFile1.getline(line1,1000); // # event 1 out 435
-	    sscanf(line1,"%d\t %d\t %f\t %f\t %f\t %f\t %g\t %g\t %g\t%g\n",&sector,&cc,&e3o[i],&too[i],&e0o[i],&e1o[i],&e2o[i],&tw0o[i],&tw1o[i],&tw2o[i]);
-	    Adc0_new[sec][mod] = e0o[i];
-	    Adc1_new[sec][mod] = e1o[i];
-	    Adc2_new[sec][mod] = e2o[i];
-	    Adc3_new[sec][mod] = e3o[i];
-	    Toff_new[sec][mod] = too[i];
-	    Twc0_new[sec][mod] = tw0o[i];
-	    Twc1_new[sec][mod] = tw1o[i];
-	    Twc2_new[sec][mod] = tw2o[i];
-
-	    if (inFile1.eof()) break;
-	}
-    }
-}
 
 
 //================================================================================
@@ -118,7 +71,7 @@ Int_t LoopDSTs_DiPhoton_feb24_enCorr(TString input = "", TString outFile = "temp
     // kTRUE - The global HADES object is being created if not existing
     //--------------------------------------------------------------------------------
 
-    Bool_t Ecal_recalibration = kTRUE; // if recalibration is needed kTRUE kFALSE
+    TString currentFileName = ""; Double_t beamTimeOfFile = 0;
 
     TROOT trDSTAnalysis("trDSTAnalysis", "Simple DST analysis Macro");
     new HLoop(kTRUE); // Later accessed via the global gLoop variable!
@@ -169,13 +122,12 @@ Int_t LoopDSTs_DiPhoton_feb24_enCorr(TString input = "", TString outFile = "temp
     // Tell the global HADES object which beamtime to use (This information should be present in the DSTs yet it has to be set manually)
     //----------------------------------------------------------------------------------------------------
     TString beamtime     = "feb24";
+    EcalPi0PeakCalibration ecalCalibration("./ecal_pi0_peak_calibration/auau800_" + beamtime + ".root");
 
 
     gHades->setBeamTimeID(HADES::kFeb24); // Comment in for Mar19 data
     HRuntimeDb *rtdb = gHades -> getRuntimeDb();
     Int_t refId = 18100; // feb24 highfield; (1850A, 0.8AGeV)
-
-    readParContainers();
 
     //--------------------------------------------------------------------------------
     // Booking the categories to be read from the DST files.
@@ -407,6 +359,7 @@ Int_t LoopDSTs_DiPhoton_feb24_enCorr(TString input = "", TString outFile = "temp
 	// Just the progress of the analysis
 	//--------------------------------------------------------------------------------
 	HTool::printProgress(event, nEvents, 1, "Analyzed events: ");
+	if (gLoop->isNewFile(currentFileName)) beamTimeOfFile = EcalPi0PeakCalibration::beamTime(currentFileName);
 
 	//--------------------------------------------------------------------------------
 	// The Event Header Object containing general information
@@ -541,59 +494,11 @@ Int_t LoopDSTs_DiPhoton_feb24_enCorr(TString input = "", TString outFile = "temp
 	    //cout<<"before recalibration"<<endl;
 	    //cout<<"energy : "<<energy<<" time :  "<<time<<endl;
 
-	    // recalibration for FEB24
-
-	    Int_t nEcals = emcCalCat->getEntries();
-	    Double_t time_lead_emccal=-1000.;
-	    Double_t tot_emccal=-1000;
-	    Double_t twc=-1000;
-	    Double_t energy_twc=-1000;
-	    Double_t energy_calibrated;
-	    Double_t time_calibrated;
-
-	    //Int_t cell = cluster->getCell();
-	    Int_t cell     = EcalSetup::getSystemMap(cluster->getCell());
-
-
-	    for (Int_t cal = 0; cal < nEcals; cal++) {
-		emc_cal =
-		    HCategoryManager::getObject(emc_cal, emcCalCat, cal);
-
-		if(cell==EcalSetup::getSystemMap(emc_cal->getCell()) && sector==emc_cal->getSector()) {
-		    tot_emccal=emc_cal->getWidth();
-		    time_lead_emccal=emc_cal->getLead();
-		}
-	    }
-
-	    //energy with new calibration
-	    // exponential
-	    // energy_calibrated=Adc0_new[sector][cell]+TMath::Exp(Adc1_new[sector][cell]+Adc2_new[sector][cell]*tot_emccal);
-
-
-	    // pol 
-	    energy_calibrated =
-		Adc0_new[sector][cell]
-		+ Adc1_new[sector][cell] * tot_emccal
-		+ Adc2_new[sector][cell] * TMath::Power(tot_emccal,2)
-		+ Adc3_new[sector][cell] * TMath::Power(tot_emccal,3);
-
-	    // std::cout << "[DEBUG] energy_calibrated = " << energy_calibrated << std::endl;
-
-	    //time with new calibration
-	    time_lead_emccal = time_lead_emccal - start_time;
-	    energy_twc = energy_calibrated;
-
-	    if (energy_twc < 0) twc = 0;
-	    else if (energy_twc > 600 && gHades->getBeamTimeID() > HADES::kFeb22) energy_twc = 600;
-
-	    twc=Twc0_new[sector][cell]+Twc1_new[sector][cell]*energy_twc+Twc2_new[sector][cell]/TMath::Sqrt(energy_twc);
-
-	    time_calibrated = time_lead_emccal + Toff_new[sector][cell]-twc;
-
-	    if (Ecal_recalibration) {
-		energy = energy_calibrated;
-		time = time_calibrated;
-	    }
+	    Int_t cell = EcalSetup::getSystemMap(cluster->getCell());
+	    HLocation calLocation; calLocation.set(2, sector, cluster->getCell());
+	    emc_cal = (HEmcCal*) emcCalCat->getObject(calLocation);
+	    if (!emc_cal) continue;
+	    energy = ecalCalibration.energy(sector, cell, emc_cal->getWidth(), beamTimeOfFile);
 
 	    // this is Izas corrections, but not applied at the moment.
 	    Float_t corr_ep=0, corr_em=0, corr_epem=0;

@@ -22,6 +22,7 @@
 energy=${1}
 days=${2}
 field=1850A
+beamtime=feb24
 
 system=Au+Au
 #system=C+C
@@ -40,13 +41,13 @@ then
   currentDir=$(pwd | xargs -i basename {})
   currentDir=../$currentDir
   
-  submmissionbase=/lustre/hades/user/${user}/sub/apr25/${energy}/${system}/${days}/
-  submissiondir=${submmissionbase}/Nikola
+  submmissionbase=/lustre/hades/user/${user}/sub/${beamtime}/${energy}/${system}/${days}/
+  submissiondir=${submmissionbase}/$(basename $(pwd))
   jobscript=${submissiondir}/jobScript_SL.sh        # exec script (full path, call without dot, set it executable!)
-  outputdir=/lustre/hades/user/${user}/feb22/${energy}_${days}_EvtMixBetterClas_PtYBins_ExpNewCalibration
+  outputdir=/lustre/hades/user/${user}/${beamtime}/${energy}_${days}_EvtMixBetterClas_PtYBins_pi0PeakCalibration
   pathoutputlog=${outputdir}/out                 # protocol from batch farm for each file
-  filename=apr25_${days}_${filed}                      # filename of log file if nFilesPerJob > 1 (partnumber will be appended)
- par1=/cvmfs/hadessoft.gsi.de/install/debian12//6.36.02/hydra2-7.3/defall.sh # optional par1 : environment script
+  filename=${beamtime}_${days}                     # filename of log file if nFilesPerJob > 1 (partnumber will be appended)
+  par1=${submissiondir}/defall.sh                                # optional par1 : environment script
   par2=${submissiondir}/analysis                      # optional par2 : executable
   par3=""                                                        # optional par3 : input file list
   par4=${outputdir}                                              # optional par4 : outputfile (part number will be appended (_num.root))
@@ -55,7 +56,7 @@ then
   par7=""                                                      # optional par7   "single" to run comma separated list as single files in jobscript
   resources="--mem=3000 --time=0-5:00:00 --partition long"                        # runtime < 10h, mem < 2GB
 
-  jobarrayFile="loop_day_apr25_energy${energy}${days}.dat"  
+  jobarrayFile="loop_day_${beamtime}_energy${energy}${days}.dat"  
   
   filelist=${currentDir}/lists/${energy}_day_${days}_1850A.list 
 # filelist=${currentDir}/lists/smash_feb22.list
