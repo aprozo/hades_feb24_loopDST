@@ -159,7 +159,6 @@ Int_t LoopDSTs_DiPhoton_feb24_enCorr(TString input = "", TString outFile = "temp
 
     HParticleEvtInfo *particleInfo;
     HEmcCluster *cluster;
-    HEmcCal *emc_cal;
 
     HCategory* hcParticleEvtInfo = (HCategory*) HCategoryManager::getCategory(catParticleEvtInfo);
     HCategory* hcParticleCand    = (HCategory*) HCategoryManager::getCategory(catParticleCand);
@@ -495,10 +494,7 @@ Int_t LoopDSTs_DiPhoton_feb24_enCorr(TString input = "", TString outFile = "temp
 	    //cout<<"energy : "<<energy<<" time :  "<<time<<endl;
 
 	    Int_t cell = EcalSetup::getSystemMap(cluster->getCell());
-	    HLocation calLocation; calLocation.set(2, sector, cluster->getCell());
-	    emc_cal = (HEmcCal*) emcCalCat->getObject(calLocation);
-	    if (!emc_cal) continue;
-	    energy = ecalCalibration.energy(sector, cell, emc_cal->getWidth(), beamTimeOfFile);
+	    energy = ecalCalibration.energy(cluster, emcCalCat, beamTimeOfFile);
 
 	    // this is Izas corrections, but not applied at the moment.
 	    Float_t corr_ep=0, corr_em=0, corr_epem=0;
